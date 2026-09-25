@@ -1,0 +1,69 @@
+name: Submit CT417 Checkpoint
+
+on:
+  workflow_dispatch:
+    inputs:
+      week:
+        description: "Checkpoint week"
+        required: true
+        type: choice
+        options:
+          - "02"
+          - "03"
+          - "04"
+          - "05"
+          - "06"
+          - "07"
+          - "08"
+          - "09"
+          - "10"
+          - "11"
+
+permissions:
+  contents: write
+
+jobs:
+  submit:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Require main branch
+        run: |
+          if [ "${GITHUB_REF}" != "refs/heads/main" ]; then
+            echo "Checkpoint submissions must be made from main."
+            exit 1
+          fi
+
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Submit checkpoint
+        shell: bash
+        run: |
+          WEEK="${{ inputs.week }}"
+          TAG="checkpoint-week-${WEEK}"
+
+          if git ls-remote --exit-code --tags origin "refs/tags/${TAG}" >/dev/null 2>&1; then
+            echo "Existing Week ${WEEK} submission found. Updating checkpoint."
+          else
+            echo "Creating first Week ${WEEK} submission."
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git tag -f -a "${TAG}" "${GITHUB_SHA}" \
+            -m "CT417 Week ${WEEK} checkpoint submitted by ${GITHUB_ACTOR}"
+
+          git push --force origin "refs/tags/${TAG}"
+
+          {
+            echo "## CT417 Week ${WEEK} submitted"
+            echo ""
+            echo "- Repository: ${GITHUB_REPOSITORY}"
+            echo "- Submitted by: ${GITHUB_ACTOR}"
+            echo "- Commit: ${GITHUB_SHA}"
+            echo "- Tag: ${TAG}"
+          } >> "${GITHUB_STEP_SUMMARY}"
