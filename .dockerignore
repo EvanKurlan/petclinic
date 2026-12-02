@@ -1,0 +1,12 @@
+.git
+.github
+.idea
+.vscode
+*.iml
+.mvn
+mvnw
+mvnw.cmd
+pom.xml
+src
+target/*
+!target/spring-petclinic-rest-2.1.5.jar
