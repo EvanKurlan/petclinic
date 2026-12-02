@@ -15,7 +15,8 @@ import org.springframework.validation.beanvalidation.LocalValidatorFactoryBean;
 /**
  * @author Michael Isvy
  *         Simple test to make sure that Bean Validation is working
- *         (useful when upgrading to a new version of Hibernate Validator/ Bean Validation)
+ *         (useful when upgrading to a new version of Hibernate Validator/ Bean
+ *         Validation)
  */
 public class ValidatorTests {
 
