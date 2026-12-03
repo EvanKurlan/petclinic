@@ -1,0 +1,51 @@
+name: Security Review
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  sast:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v7
+
+      - name: Scan Java source with Semgrep
+        run: |
+          docker run --rm \
+            --volume "$GITHUB_WORKSPACE:/src:ro" \
+            semgrep/semgrep:1.176.0 \
+            semgrep scan --config p/java --metrics=off /src/src/main/java
+
+  image-security:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v7
+
+      - name: Set up Java 11
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '11'
+
+      - name: Verify the application JAR
+        run: |
+          ./mvnw --batch-mode clean verify
+          test -f target/spring-petclinic-rest-2.1.5.jar
+
+      - name: Build the Week 6 candidate image
+        run: docker build --tag ct417-petclinic:week-06 .
+
+      - name: Scan the built image with Trivy
+        run: |
+          docker run --rm \
+            --volume /var/run/docker.sock:/var/run/docker.sock \
+            aquasec/trivy:0.74.0 \
+            image --scanners vuln --severity HIGH,CRITICAL --format table \
+            ct417-petclinic:week-06
