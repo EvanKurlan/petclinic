@@ -1,6 +1,6 @@
 # ADR-001 — Give Visit operations a narrow service interface
 
-- **Status:** Proposed (drafted before implementation; consequences to be confirmed after verification)
+- **Status:** Accepted (drafted before implementation; consequences confirmed after verification)
 - **Date:** 2026-12-08
 - **Related:** CR-01 #<CR-01 issue>, Week 7 Issue #<week 7 issue>
 
@@ -39,7 +39,9 @@ This puts a boundary where CR-01 creates pressure: on the Visit side, for its on
 
 ## Consequences
 
-*Expected — to be confirmed against the after sketch, tests and before/after requests.*
+*Confirmed after implementation:* `clean verify` on JDK 11 ran 169 tests with 0 failures. The same three requests returned the same status codes and byte-identical bodies before and after the change.
+
+**Verdict:** a modest but real improvement. The controller's dependency is genuinely narrower and CR-01 has a focused home. The implementation's coupling is unchanged. The cost is one interface and no moved code, so the change is worth keeping.
 
 **Easier**
 - `VisitRestController`'s dependency shrinks from 33 operations to 5.
@@ -54,6 +56,6 @@ This puts a boundary where CR-01 creates pressure: on the Visit side, for its on
 
 **Unchanged**
 - `ClinicServiceImpl` still depends on all six repositories. Coupling is narrowed for the controller, not removed from the implementation.
-- REST paths, payloads and status codes are unchanged. Before the change, `GET /api/visits/1` returned 200, `/api/visits/999` returned 404, and `/api/vets` returned 200 with 6 vets.
+- REST paths, payloads and status codes are unchanged. Before and after the change, `GET /api/visits/1` returned 200, `/api/visits/999` returned 404, and `/api/vets` returned 200 with 6 vets.
 
 **Not decided here:** how a Visit references a Vet (CR-01 implementation), and whether `ClinicServiceImpl` should later be split.
