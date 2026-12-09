@@ -16,7 +16,15 @@
 
 package org.springframework.samples.petclinic.rest;
 
+import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.everyItem;
+import static org.hamcrest.Matchers.hasSize;
+import static org.hamcrest.Matchers.is;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyZeroInteractions;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -161,6 +169,94 @@ public class VisitRestControllerTests {
         this.mockMvc.perform(get("/api/visits/")
         	.accept(MediaType.APPLICATION_JSON))
             .andExpect(status().isNotFound());
+    }
+
+    // CR-02 regression checks (docs/openapi/week-08-visits.yaml)
+
+    @Test
+    @WithMockUser(roles="OWNER_ADMIN")
+    public void testGetVisitsByPetIdSuccess() throws Exception {
+    	Pet pet = visits.get(0).getPet();
+    	given(this.clinicService.findPetById(8)).willReturn(pet);
+    	given(this.clinicService.findVisitsByPetId(8)).willReturn(visits);
+        this.mockMvc.perform(get("/api/visits").param("petId", "8")
+        	.accept(MediaType.APPLICATION_JSON))
+            .andExpect(status().isOk())
+            .andExpect(content().contentType("application/json;charset=UTF-8"))
+            .andExpect(jsonPath("$", hasSize(2)))
+            .andExpect(jsonPath("$[*].pet.id", everyItem(is(8))))
+            .andExpect(jsonPath("$[*].id", contains(2, 3)));
+        verify(this.clinicService, never()).findAllVisits();
+    }
+
+    @Test
+    @WithMockUser(roles="OWNER_ADMIN")
+    public void testGetVisitsByPetIdKnownPetWithoutVisits() throws Exception {
+    	Pet pet = visits.get(0).getPet();
+    	given(this.clinicService.findPetById(8)).willReturn(pet);
+    	given(this.clinicService.findVisitsByPetId(8)).willReturn(new ArrayList<Visit>());
+        this.mockMvc.perform(get("/api/visits").param("petId", "8")
+        	.accept(MediaType.APPLICATION_JSON))
+            .andExpect(status().isOk())
+            .andExpect(content().contentType("application/json;charset=UTF-8"))
+            .andExpect(jsonPath("$", hasSize(0)));
+    }
+
+    @Test
+    @WithMockUser(roles="OWNER_ADMIN")
+    public void testGetVisitsByPetIdUnknownPet() throws Exception {
+    	given(this.clinicService.findPetById(999)).willReturn(null);
+        this.mockMvc.perform(get("/api/visits").param("petId", "999")
+        	.accept(MediaType.APPLICATION_JSON))
+            .andExpect(status().isNotFound());
+        verify(this.clinicService, never()).findVisitsByPetId(anyInt());
+    }
+
+    @Test
+    @WithMockUser(roles="OWNER_ADMIN")
+    public void testGetVisitsByPetIdMalformed() throws Exception {
+        this.mockMvc.perform(get("/api/visits").param("petId", "not-a-number")
+        	.accept(MediaType.APPLICATION_JSON))
+            .andExpect(status().isBadRequest());
+        verifyZeroInteractions(this.clinicService);
+    }
+
+    @Test
+    @WithMockUser(roles="OWNER_ADMIN")
+    public void testGetAllVisitsWithoutPetIdReturnsFullCollection() throws Exception {
+    	Pet otherPet = new Pet();
+    	otherPet.setId(7);
+    	otherPet.setName("Samantha");
+    	otherPet.setBirthDate(new Date());
+    	otherPet.setOwner(visits.get(0).getPet().getOwner());
+    	otherPet.setType(visits.get(0).getPet().getType());
+    	Visit otherVisit = new Visit();
+    	otherVisit.setId(4);
+    	otherVisit.setPet(otherPet);
+    	otherVisit.setDate(new Date());
+    	otherVisit.setDescription("spayed");
+    	visits.add(otherVisit);
+    	given(this.clinicService.findAllVisits()).willReturn(visits);
+        this.mockMvc.perform(get("/api/visits")
+        	.accept(MediaType.APPLICATION_JSON))
+            .andExpect(status().isOk())
+            .andExpect(content().contentType("application/json;charset=UTF-8"))
+            .andExpect(jsonPath("$", hasSize(3)))
+            .andExpect(jsonPath("$[*].pet.id", contains(8, 8, 7)));
+        verify(this.clinicService, never()).findVisitsByPetId(anyInt());
+        verify(this.clinicService, never()).findPetById(anyInt());
+    }
+
+    @Test
+    @WithMockUser(roles="OWNER_ADMIN")
+    public void testGetVisitByIdIsNotAPetFilter() throws Exception {
+    	// 8 is the fixture's pet ID; on /{visitId} it must still be treated as a visit ID
+    	given(this.clinicService.findVisitById(8)).willReturn(null);
+        this.mockMvc.perform(get("/api/visits/8")
+        	.accept(MediaType.APPLICATION_JSON))
+            .andExpect(status().isNotFound());
+        verify(this.clinicService).findVisitById(8);
+        verify(this.clinicService, never()).findVisitsByPetId(anyInt());
     }
 
     @Test

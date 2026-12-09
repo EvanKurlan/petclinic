@@ -1,0 +1,219 @@
+openapi: 3.0.3
+info:
+  title: Spring PetClinic REST - Visits (CR-02 filter by pet)
+  version: 2.1.5-week08
+  description: |
+    Proposed public contract for CR-02 "Filter Visits by Pet" (Week 8, Checkpoint 07).
+
+    This is an additive change to the existing visit collection route:
+
+    - `GET /api/visits` (no `petId`) keeps its existing contract unchanged.
+    - `GET /api/visits?petId={integer}` returns only the visits of the identified pet.
+
+    `GET /api/visits/{visitId}` is a separate, unchanged route that retrieves one
+    visit by **visit** ID. It is not a pet filter.
+
+    The running application also publishes a Springfox-generated Swagger 2 document at
+    `/petclinic/v2/api-docs`. This authored OpenAPI 3 file is the reviewed contract for
+    CR-02 and does not replace that generated document.
+
+    Access control: both GET operations are annotated `@PreAuthorize("hasRole(@roles.OWNER_ADMIN)")`.
+    In the accepted configuration `petclinic.security.enable=false`, so no authentication is
+    enforced at runtime. This change does not alter either setting.
+servers:
+  - url: http://localhost:9966/petclinic
+    description: Local PetClinic (profiles hsqldb,spring-data-jpa; context path /petclinic)
+tags:
+  - name: visits
+paths:
+  /api/visits:
+    get:
+      tags: [visits]
+      operationId: getAllVisits
+      summary: List visits, optionally filtered by pet
+      description: |
+        **Without `petId` (existing clients):** behaviour is unchanged. The full visit
+        collection is returned with `200`. If there are no visits at all, the inherited
+        response is `404` with no body.
+
+        **With `petId`:** only visits whose `pet.id` equals `petId` are returned.
+        - Known pet with visits: `200` with those visits.
+        - Known pet with no visits: `200` with an empty array `[]`.
+        - Unknown pet (no pet with that ID): `404` with no body.
+        - Malformed `petId` (not an integer): `400`, handled by the existing
+          application-wide exception handler.
+      parameters:
+        - name: petId
+          in: query
+          required: false
+          description: |
+            ID of the pet whose visits are wanted (the same value as `pet.id` in the
+            visit JSON). Optional. If omitted, the full, unfiltered collection is returned
+            exactly as before CR-02.
+          schema:
+            type: integer
+            format: int32
+          example: 7
+      responses:
+        '200':
+          description: |
+            Without `petId`: the full, non-empty visit collection.
+            With `petId`: the visits of that pet, every item having `pet.id == petId`.
+            The array is empty if the pet exists but has no visits.
+          content:
+            application/json;charset=UTF-8:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Visit'
+              examples:
+                filteredByPet7:
+                  summary: GET /api/visits?petId=7
+                  value:
+                    - id: 1
+                      date: 2013/01/01
+                      description: rabies shot
+                      pet:
+                        id: 7
+                        name: Samantha
+                        birthDate: 2012/09/04
+                        type: { id: 1, name: cat }
+                        owner:
+                          id: 6
+                          firstName: Jean
+                          lastName: Coleman
+                          address: 105 N. Lake St.
+                          city: Monona
+                          telephone: '6085552654'
+                    - id: 4
+                      date: 2013/01/04
+                      description: spayed
+                      pet:
+                        id: 7
+                        name: Samantha
+                        birthDate: 2012/09/04
+                        type: { id: 1, name: cat }
+                        owner:
+                          id: 6
+                          firstName: Jean
+                          lastName: Coleman
+                          address: 105 N. Lake St.
+                          city: Monona
+                          telephone: '6085552654'
+                knownPetNoVisits:
+                  summary: GET /api/visits?petId=1 (pet exists, no visits)
+                  value: []
+        '400':
+          description: |
+            `petId` is present but is not a valid integer (for example `petId=not-a-number`).
+            Produced by the existing application-wide exception handler; the error body
+            format is inherited and not defined by this contract.
+        '404':
+          description: |
+            Without `petId`: there are no visits at all (inherited rule, unchanged).
+            With `petId`: no pet exists with that ID. No response body.
+  /api/visits/{visitId}:
+    get:
+      tags: [visits]
+      operationId: getVisit
+      summary: Get one visit by visit ID (unchanged)
+      description: |
+        Retrieves a single visit by its **visit** ID. Unchanged by CR-02, and not an
+        alternative way to filter by pet.
+      parameters:
+        - name: visitId
+          in: path
+          required: true
+          description: ID of the visit (not the pet).
+          schema:
+            type: integer
+            format: int32
+          example: 1
+      responses:
+        '200':
+          description: The visit.
+          content:
+            application/json;charset=UTF-8:
+              schema:
+                $ref: '#/components/schemas/Visit'
+        '404':
+          description: No visit exists with that ID. No response body.
+components:
+  schemas:
+    Visit:
+      description: Visit representation produced by JacksonCustomVisitSerializer.
+      type: object
+      required: [id, date, description, pet]
+      properties:
+        id:
+          type: integer
+          format: int32
+          nullable: true
+          example: 1
+        date:
+          type: string
+          description: Visit date in yyyy/MM/dd format.
+          pattern: '^\d{4}/\d{2}/\d{2}$'
+          example: 2013/01/01
+        description:
+          type: string
+          example: rabies shot
+        pet:
+          $ref: '#/components/schemas/VisitPet'
+    VisitPet:
+      type: object
+      required: [id, name, birthDate, type, owner]
+      properties:
+        id:
+          type: integer
+          format: int32
+          nullable: true
+          example: 7
+        name:
+          type: string
+          example: Samantha
+        birthDate:
+          type: string
+          description: Birth date in yyyy/MM/dd format.
+          pattern: '^\d{4}/\d{2}/\d{2}$'
+          example: 2012/09/04
+        type:
+          $ref: '#/components/schemas/PetType'
+        owner:
+          $ref: '#/components/schemas/VisitOwner'
+    PetType:
+      type: object
+      required: [id, name]
+      properties:
+        id:
+          type: integer
+          format: int32
+          nullable: true
+          example: 1
+        name:
+          type: string
+          example: cat
+    VisitOwner:
+      type: object
+      required: [id, firstName, lastName, address, city, telephone]
+      properties:
+        id:
+          type: integer
+          format: int32
+          nullable: true
+          example: 6
+        firstName:
+          type: string
+          example: Jean
+        lastName:
+          type: string
+          example: Coleman
+        address:
+          type: string
+          example: 105 N. Lake St.
+        city:
+          type: string
+          example: Monona
+        telephone:
+          type: string
+          example: '6085552654'
