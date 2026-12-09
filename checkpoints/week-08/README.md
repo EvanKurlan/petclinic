@@ -99,7 +99,7 @@ With JDK 11 active, start the accepted application in one terminal:
 On Windows PowerShell, use `.\mvnw.cmd --batch-mode spring-boot:run`. Wait for completed startup. The controlled baseline uses profiles `hsqldb,spring-data-jpa`, port `9966` and context path `/petclinic/`. In another terminal:
 
 ```bash
-curl --include http://localhost:9966/petclinic/api/visits
+curl.exe --include http://localhost:9966/petclinic/api/visits
 ```
 
 In PowerShell use `curl.exe`, since `curl` may be an alias. Note the status, content type, JSON shape and visit/pet IDs present in **your current data**. The inherited non-empty collection returns `200` with JSON. `VisitRestController.getAllVisits()` deliberately returns **`404 NOT_FOUND` when the full collection is empty**. Preserve that unfiltered rule; changing it to `200 []` is not an automatic improvement here.
@@ -107,7 +107,7 @@ In PowerShell use `curl.exe`, since `curl` may be an alias. Note the status, con
 Choose an observed visit ID and inspect the existing individual route:
 
 ```bash
-curl --include http://localhost:9966/petclinic/api/visits/YOUR_CONFIRMED_VISIT_ID
+curl.exe --include http://localhost:9966/petclinic/api/visits/YOUR_CONFIRMED_VISIT_ID
 ```
 
 Replace the final segment with a real visit ID. `GET /api/visits/{visitId}` already means **retrieve a visit by visit ID**. It cannot be replaced by `GET /api/visits/{petId}` without breaking clients.
@@ -159,7 +159,7 @@ http://localhost:9966/petclinic/v2/api-docs
 Open the UI and inspect `/api/visits` and `/api/visits/{visitId}`. You may request the generated JSON:
 
 ```bash
-curl --include http://localhost:9966/petclinic/v2/api-docs
+curl.exe --include http://localhost:9966/petclinic/v2/api-docs
 ```
 
 On PowerShell, use `curl.exe`. `/v2/api-docs` names the generated **Swagger 2** document; it does not version the visits route. `ApplicationSwaggerConfig` configures it. **OpenAPI is the contract specification; Swagger Editor and UI are tooling.** This checkpoint also requires a small authored OpenAPI 3 document; do not add a new Spring Boot documentation dependency or migrate Springfox.
@@ -245,13 +245,13 @@ On Windows:
 Restart the changed application with the Step 3 Maven command. Repeat the **same unfiltered request** and compare status, JSON shape and collection meaning with Step 3:
 
 ```bash
-curl --include http://localhost:9966/petclinic/api/visits
+curl.exe --include http://localhost:9966/petclinic/api/visits
 ```
 
 Find a confirmed pet ID in that response or the active local pet data. The existing `GET /api/pets` route and active HSQLDB data can help distinguish a known pet with no visits from an unknown pet. Do not assume a slide, wiki or test-fixture ID exists in your evolved repository. Substitute a confirmed value:
 
 ```bash
-curl --include "http://localhost:9966/petclinic/api/visits?petId=YOUR_CONFIRMED_PET_ID"
+curl.exe --include "http://localhost:9966/petclinic/api/visits?petId=YOUR_CONFIRMED_PET_ID"
 ```
 
 Check **every** returned visit's `pet.id`, not merely status or count. Repeat the original unfiltered request and confirm the full collection remains available. Use an observed **visit ID** for the individual route:

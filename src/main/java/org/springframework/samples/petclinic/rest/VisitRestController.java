@@ -36,6 +36,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestMethod;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.util.UriComponentsBuilder;
 
@@ -54,12 +55,24 @@ public class VisitRestController {
 
     @PreAuthorize( "hasRole(@roles.OWNER_ADMIN)" )
 	@RequestMapping(value = "", method = RequestMethod.GET, produces = MediaType.APPLICATION_JSON_UTF8_VALUE)
-	public ResponseEntity<Collection<Visit>> getAllVisits(){
+	public ResponseEntity<Collection<Visit>> getAllVisits(@RequestParam(value = "petId", required = false) Integer petId){
+		if (petId != null) {
+			return getVisitsByPetId(petId);
+		}
 		Collection<Visit> visits = new ArrayList<Visit>();
 		visits.addAll(this.visitService.findAllVisits());
 		if (visits.isEmpty()){
 			return new ResponseEntity<Collection<Visit>>(HttpStatus.NOT_FOUND);
 		}
+		return new ResponseEntity<Collection<Visit>>(visits, HttpStatus.OK);
+	}
+
+	// CR-02: unknown pet -> 404; known pet without visits -> 200 [] (see docs/openapi/week-08-visits.yaml)
+	private ResponseEntity<Collection<Visit>> getVisitsByPetId(int petId){
+		if (this.visitService.findPetById(petId) == null){
+			return new ResponseEntity<Collection<Visit>>(HttpStatus.NOT_FOUND);
+		}
+		Collection<Visit> visits = new ArrayList<Visit>(this.visitService.findVisitsByPetId(petId));
 		return new ResponseEntity<Collection<Visit>>(visits, HttpStatus.OK);
 	}
 

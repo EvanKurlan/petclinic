@@ -18,6 +18,7 @@ package org.springframework.samples.petclinic.service;
 import java.util.Collection;
 
 import org.springframework.dao.DataAccessException;
+import org.springframework.samples.petclinic.model.Pet;
 import org.springframework.samples.petclinic.model.Visit;
 
 /**
@@ -27,6 +28,8 @@ import org.springframework.samples.petclinic.model.Visit;
 public interface VisitService {
 
 	Collection<Visit> findVisitsByPetId(int petId);
+	/** Existence check for CR-02 (unknown pet -> 404); already implemented by ClinicServiceImpl. */
+	Pet findPetById(int id) throws DataAccessException;
 	Visit findVisitById(int visitId) throws DataAccessException;
 	Collection<Visit> findAllVisits() throws DataAccessException;
 	void saveVisit(Visit visit) throws DataAccessException;
