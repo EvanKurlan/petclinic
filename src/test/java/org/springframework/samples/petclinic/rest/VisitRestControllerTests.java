@@ -20,6 +20,7 @@ import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.everyItem;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.is;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.never;
@@ -45,10 +46,12 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.http.MediaType;
+import org.springframework.samples.petclinic.model.InvalidVisitStatusTransitionException;
 import org.springframework.samples.petclinic.model.Owner;
 import org.springframework.samples.petclinic.model.Pet;
 import org.springframework.samples.petclinic.model.PetType;
 import org.springframework.samples.petclinic.model.Visit;
+import org.springframework.samples.petclinic.model.VisitStatus;
 import org.springframework.samples.petclinic.service.clinicService.ApplicationTestConfig;
 import org.springframework.samples.petclinic.service.ClinicService;
 import org.springframework.security.test.context.support.WithMockUser;
@@ -340,6 +343,70 @@ public class VisitRestControllerTests {
     	this.mockMvc.perform(delete("/api/visits/-1")
     		.content(newVisitAsJSON).accept(MediaType.APPLICATION_JSON_VALUE).contentType(MediaType.APPLICATION_JSON_VALUE))
         	.andExpect(status().isNotFound());
+    }
+
+    // CR-03: PUT /api/visits/{visitId}/status (transition matrix itself is owned by VisitLifecycleTests)
+
+    @Test
+    @WithMockUser(roles="OWNER_ADMIN")
+    public void testChangeVisitStatusSuccess() throws Exception {
+		Visit visit = visits.get(0);
+		visit.changeStatus(VisitStatus.COMPLETED);
+		given(this.clinicService.changeVisitStatus(2, VisitStatus.COMPLETED)).willReturn(visit);
+		this.mockMvc.perform(put("/api/visits/2/status")
+			.content("{\"status\":\"COMPLETED\"}").accept(MediaType.APPLICATION_JSON_VALUE).contentType(MediaType.APPLICATION_JSON_VALUE))
+			.andExpect(status().isOk())
+			.andExpect(content().contentType("application/json;charset=UTF-8"))
+			.andExpect(jsonPath("$.id").value(2))
+			.andExpect(jsonPath("$.description").value("rabies shot"));
+    }
+
+    @Test
+    @WithMockUser(roles="OWNER_ADMIN")
+    public void testChangeVisitStatusForbiddenTransition() throws Exception {
+		given(this.clinicService.changeVisitStatus(2, VisitStatus.SCHEDULED))
+			.willThrow(new InvalidVisitStatusTransitionException(VisitStatus.COMPLETED, VisitStatus.SCHEDULED));
+		this.mockMvc.perform(put("/api/visits/2/status")
+			.content("{\"status\":\"SCHEDULED\"}").accept(MediaType.APPLICATION_JSON_VALUE).contentType(MediaType.APPLICATION_JSON_VALUE))
+			.andExpect(status().isConflict())
+			.andExpect(jsonPath("$.message").value("Cannot change visit status from COMPLETED to SCHEDULED"));
+    }
+
+    @Test
+    @WithMockUser(roles="OWNER_ADMIN")
+    public void testChangeVisitStatusVisitNotFound() throws Exception {
+		given(this.clinicService.changeVisitStatus(99, VisitStatus.COMPLETED)).willReturn(null);
+		this.mockMvc.perform(put("/api/visits/99/status")
+			.content("{\"status\":\"COMPLETED\"}").accept(MediaType.APPLICATION_JSON_VALUE).contentType(MediaType.APPLICATION_JSON_VALUE))
+			.andExpect(status().isNotFound());
+		verify(this.clinicService).changeVisitStatus(99, VisitStatus.COMPLETED);
+    }
+
+    @Test
+    @WithMockUser(roles="OWNER_ADMIN")
+    public void testChangeVisitStatusMissingStatus() throws Exception {
+		this.mockMvc.perform(put("/api/visits/2/status")
+			.content("{}").accept(MediaType.APPLICATION_JSON_VALUE).contentType(MediaType.APPLICATION_JSON_VALUE))
+			.andExpect(status().isBadRequest());
+		verify(this.clinicService, never()).changeVisitStatus(anyInt(), any());
+    }
+
+    @Test
+    @WithMockUser(roles="OWNER_ADMIN")
+    public void testChangeVisitStatusUnsupportedStatus() throws Exception {
+		this.mockMvc.perform(put("/api/visits/2/status")
+			.content("{\"status\":\"FINISHED\"}").accept(MediaType.APPLICATION_JSON_VALUE).contentType(MediaType.APPLICATION_JSON_VALUE))
+			.andExpect(status().isBadRequest());
+		verify(this.clinicService, never()).changeVisitStatus(anyInt(), any());
+    }
+
+    @Test
+    @WithMockUser(roles="OWNER_ADMIN")
+    public void testChangeVisitStatusMalformedBody() throws Exception {
+		this.mockMvc.perform(put("/api/visits/2/status")
+			.content("not-json").accept(MediaType.APPLICATION_JSON_VALUE).contentType(MediaType.APPLICATION_JSON_VALUE))
+			.andExpect(status().isBadRequest());
+		verify(this.clinicService, never()).changeVisitStatus(anyInt(), any());
     }
 
 }

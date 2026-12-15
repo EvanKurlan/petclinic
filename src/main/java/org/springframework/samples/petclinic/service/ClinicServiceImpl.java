@@ -28,6 +28,7 @@ import org.springframework.samples.petclinic.model.PetType;
 import org.springframework.samples.petclinic.model.Specialty;
 import org.springframework.samples.petclinic.model.Vet;
 import org.springframework.samples.petclinic.model.Visit;
+import org.springframework.samples.petclinic.model.VisitStatus;
 import org.springframework.samples.petclinic.repository.OwnerRepository;
 import org.springframework.samples.petclinic.repository.PetRepository;
 import org.springframework.samples.petclinic.repository.PetTypeRepository;
@@ -106,6 +107,18 @@ public class ClinicServiceImpl implements ClinicService {
 	@Transactional
 	public void deleteVisit(Visit visit) throws DataAccessException {
 		visitRepository.delete(visit);
+	}
+
+	@Override
+	@Transactional
+	public Visit changeVisitStatus(int visitId, VisitStatus requestedStatus) throws DataAccessException {
+		Visit visit = findVisitById(visitId);
+		if (visit == null) {
+			return null;
+		}
+		visit.changeStatus(requestedStatus);
+		visitRepository.save(visit);
+		return visit;
 	}
 
 	@Override
