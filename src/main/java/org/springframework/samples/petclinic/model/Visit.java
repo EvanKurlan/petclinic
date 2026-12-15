@@ -19,6 +19,8 @@ import java.util.Date;
 
 import javax.persistence.Column;
 import javax.persistence.Entity;
+import javax.persistence.EnumType;
+import javax.persistence.Enumerated;
 import javax.persistence.JoinColumn;
 import javax.persistence.ManyToOne;
 import javax.persistence.Table;
@@ -67,6 +69,10 @@ public class Visit extends BaseEntity {
     @ManyToOne
     @JoinColumn(name = "pet_id")
     private Pet pet;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "status", nullable = false)
+    private VisitStatus status = VisitStatus.SCHEDULED;
 
 
     /**
@@ -129,6 +135,23 @@ public class Visit extends BaseEntity {
      */
     public void setPet(Pet pet) {
         this.pet = pet;
+    }
+
+    public VisitStatus getStatus() {
+        return this.status;
+    }
+
+    public void changeStatus(VisitStatus requestedStatus) {
+        if (requestedStatus == null) {
+            throw new IllegalArgumentException("Visit status must not be null");
+        }
+        if (requestedStatus == this.status) {
+            return;
+        }
+        if (this.status != VisitStatus.SCHEDULED) {
+            throw new InvalidVisitStatusTransitionException(this.status, requestedStatus);
+        }
+        this.status = requestedStatus;
     }
 
 }

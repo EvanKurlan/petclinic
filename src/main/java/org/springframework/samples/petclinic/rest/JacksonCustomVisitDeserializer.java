@@ -23,6 +23,7 @@ import java.util.Date;
 
 import org.springframework.samples.petclinic.model.Pet;
 import org.springframework.samples.petclinic.model.Visit;
+import org.springframework.samples.petclinic.model.VisitStatus;
 
 import com.fasterxml.jackson.core.JsonParser;
 import com.fasterxml.jackson.core.JsonProcessingException;
@@ -72,6 +73,16 @@ public class JacksonCustomVisitDeserializer extends StdDeserializer<Visit> {
 		visit.setDate(visitDate);
 		visit.setDescription(description);
 		visit.setPet(pet);
+		// CR-03: optional status; omitted keeps the SCHEDULED default, unsupported values are rejected
+		JsonNode statusNode = node.get("status");
+		if (statusNode != null && !statusNode.isNull()) {
+			try {
+				visit.changeStatus(VisitStatus.valueOf(statusNode.asText()));
+			} catch (IllegalArgumentException e) {
+				throw context.weirdStringException(statusNode.asText(), VisitStatus.class,
+					"not one of the supported visit statuses");
+			}
+		}
 		return visit;
 	}
 

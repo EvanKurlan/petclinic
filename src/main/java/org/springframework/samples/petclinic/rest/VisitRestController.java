@@ -18,6 +18,7 @@ package org.springframework.samples.petclinic.rest;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 
 import javax.transaction.Transactional;
 import javax.validation.Valid;
@@ -27,6 +28,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.samples.petclinic.model.InvalidVisitStatusTransitionException;
 import org.springframework.samples.petclinic.model.Visit;
 import org.springframework.samples.petclinic.service.VisitService;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -120,6 +122,26 @@ public class VisitRestController {
 		currentVisit.setPet(visit.getPet());
 		this.visitService.saveVisit(currentVisit);
 		return new ResponseEntity<Visit>(currentVisit, HttpStatus.NO_CONTENT);
+	}
+
+	// CR-03: accepted or same-status -> 200 + visit; missing/unsupported/malformed status -> 400;
+	// unknown visit -> 404; forbidden lifecycle change -> 409. The rule itself lives in Visit.
+    @PreAuthorize( "hasRole(@roles.OWNER_ADMIN)" )
+	@RequestMapping(value = "/{visitId}/status", method = RequestMethod.PUT, produces = MediaType.APPLICATION_JSON_UTF8_VALUE)
+	public ResponseEntity<?> changeVisitStatus(@PathVariable("visitId") int visitId, @RequestBody VisitStatusRequest request){
+		if (request.getStatus() == null) {
+			return ResponseEntity.badRequest().body(Collections.singletonMap("message", "status is required"));
+		}
+		Visit visit;
+		try {
+			visit = this.visitService.changeVisitStatus(visitId, request.getStatus());
+		} catch (InvalidVisitStatusTransitionException ex) {
+			return ResponseEntity.status(HttpStatus.CONFLICT).body(Collections.singletonMap("message", ex.getMessage()));
+		}
+		if (visit == null) {
+			return new ResponseEntity<Visit>(HttpStatus.NOT_FOUND);
+		}
+		return new ResponseEntity<Visit>(visit, HttpStatus.OK);
 	}
 
     @PreAuthorize( "hasRole(@roles.OWNER_ADMIN)" )
