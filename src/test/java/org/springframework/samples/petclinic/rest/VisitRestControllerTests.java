@@ -358,7 +358,8 @@ public class VisitRestControllerTests {
 			.andExpect(status().isOk())
 			.andExpect(content().contentType("application/json;charset=UTF-8"))
 			.andExpect(jsonPath("$.id").value(2))
-			.andExpect(jsonPath("$.description").value("rabies shot"));
+			.andExpect(jsonPath("$.description").value("rabies shot"))
+			.andExpect(jsonPath("$.status").value("COMPLETED"));
     }
 
     @Test
