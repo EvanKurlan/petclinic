@@ -18,6 +18,7 @@ package org.springframework.samples.petclinic.rest;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 
 import javax.transaction.Transactional;
 import javax.validation.Valid;
@@ -27,6 +28,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.samples.petclinic.model.InvalidVisitStatusTransitionException;
 import org.springframework.samples.petclinic.model.Visit;
 import org.springframework.samples.petclinic.service.VisitService;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -89,14 +91,12 @@ public class VisitRestController {
     @PreAuthorize( "hasRole(@roles.OWNER_ADMIN)" )
 	@RequestMapping(value = "", method = RequestMethod.POST, produces = MediaType.APPLICATION_JSON_UTF8_VALUE)
 	public ResponseEntity<Visit> addVisit(@RequestBody @Valid Visit visit, BindingResult bindingResult, UriComponentsBuilder ucBuilder){
-		BindingErrorsResponse errors = new BindingErrorsResponse();
-		HttpHeaders headers = new HttpHeaders();
-		if(bindingResult.hasErrors() || (visit == null) || (visit.getPet() == null)){
-			errors.addAllErrors(bindingResult);
-			headers.add("errors", errors.toJSON());
-			return new ResponseEntity<Visit>(headers, HttpStatus.BAD_REQUEST);
+		ResponseEntity<Visit> validationError = validationErrorResponse(visit, bindingResult);
+		if(validationError != null){
+			return validationError;
 		}
 		this.visitService.saveVisit(visit);
+		HttpHeaders headers = new HttpHeaders();
 		headers.setLocation(ucBuilder.path("/api/visits/{id}").buildAndExpand(visit.getId()).toUri());
 		return new ResponseEntity<Visit>(visit, headers, HttpStatus.CREATED);
 	}
@@ -104,12 +104,9 @@ public class VisitRestController {
     @PreAuthorize( "hasRole(@roles.OWNER_ADMIN)" )
 	@RequestMapping(value = "/{visitId}", method = RequestMethod.PUT, produces = MediaType.APPLICATION_JSON_UTF8_VALUE)
 	public ResponseEntity<Visit> updateVisit(@PathVariable("visitId") int visitId, @RequestBody @Valid Visit visit, BindingResult bindingResult){
-		BindingErrorsResponse errors = new BindingErrorsResponse();
-		HttpHeaders headers = new HttpHeaders();
-		if(bindingResult.hasErrors() || (visit == null) || (visit.getPet() == null)){
-			errors.addAllErrors(bindingResult);
-			headers.add("errors", errors.toJSON());
-			return new ResponseEntity<Visit>(headers, HttpStatus.BAD_REQUEST);
+		ResponseEntity<Visit> validationError = validationErrorResponse(visit, bindingResult);
+		if(validationError != null){
+			return validationError;
 		}
 		Visit currentVisit = this.visitService.findVisitById(visitId);
 		if(currentVisit == null){
@@ -120,6 +117,38 @@ public class VisitRestController {
 		currentVisit.setPet(visit.getPet());
 		this.visitService.saveVisit(currentVisit);
 		return new ResponseEntity<Visit>(currentVisit, HttpStatus.NO_CONTENT);
+	}
+
+	// Shared by POST and PUT: 400 + "errors" header for an invalid submitted visit, or null if it is valid.
+	private ResponseEntity<Visit> validationErrorResponse(Visit visit, BindingResult bindingResult){
+		if(bindingResult.hasErrors() || (visit == null) || (visit.getPet() == null)){
+			BindingErrorsResponse errors = new BindingErrorsResponse();
+			errors.addAllErrors(bindingResult);
+			HttpHeaders headers = new HttpHeaders();
+			headers.add("errors", errors.toJSON());
+			return new ResponseEntity<Visit>(headers, HttpStatus.BAD_REQUEST);
+		}
+		return null;
+	}
+
+	// CR-03: accepted or same-status -> 200 + visit; missing/unsupported/malformed status -> 400;
+	// unknown visit -> 404; forbidden lifecycle change -> 409. The rule itself lives in Visit.
+    @PreAuthorize( "hasRole(@roles.OWNER_ADMIN)" )
+	@RequestMapping(value = "/{visitId}/status", method = RequestMethod.PUT, produces = MediaType.APPLICATION_JSON_UTF8_VALUE)
+	public ResponseEntity<?> changeVisitStatus(@PathVariable("visitId") int visitId, @RequestBody VisitStatusRequest request){
+		if (request.getStatus() == null) {
+			return ResponseEntity.badRequest().body(Collections.singletonMap("message", "status is required"));
+		}
+		Visit visit;
+		try {
+			visit = this.visitService.changeVisitStatus(visitId, request.getStatus());
+		} catch (InvalidVisitStatusTransitionException ex) {
+			return ResponseEntity.status(HttpStatus.CONFLICT).body(Collections.singletonMap("message", ex.getMessage()));
+		}
+		if (visit == null) {
+			return new ResponseEntity<Visit>(HttpStatus.NOT_FOUND);
+		}
+		return new ResponseEntity<Visit>(visit, HttpStatus.OK);
 	}
 
     @PreAuthorize( "hasRole(@roles.OWNER_ADMIN)" )

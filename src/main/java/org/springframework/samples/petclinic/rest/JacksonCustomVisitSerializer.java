@@ -58,6 +58,7 @@ public class JacksonCustomVisitSerializer extends StdSerializer<Visit> {
 		}
 		jgen.writeStringField("date", formatter.format(visit.getDate()));
 		jgen.writeStringField("description", visit.getDescription());
+		jgen.writeStringField("status", visit.getStatus().name());
 
 		Pet pet = visit.getPet();
 		jgen.writeObjectFieldStart("pet");

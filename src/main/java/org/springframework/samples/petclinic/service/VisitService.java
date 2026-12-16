@@ -20,6 +20,7 @@ import java.util.Collection;
 import org.springframework.dao.DataAccessException;
 import org.springframework.samples.petclinic.model.Pet;
 import org.springframework.samples.petclinic.model.Visit;
+import org.springframework.samples.petclinic.model.VisitStatus;
 
 /**
  * Visit operations only, so Visit callers need not depend on the whole
@@ -34,5 +35,13 @@ public interface VisitService {
 	Collection<Visit> findAllVisits() throws DataAccessException;
 	void saveVisit(Visit visit) throws DataAccessException;
 	void deleteVisit(Visit visit) throws DataAccessException;
+	/**
+	 * CR-03: apply a lifecycle status change owned by {@link Visit#changeStatus(VisitStatus)} and save it.
+	 *
+	 * @return the updated visit, or {@code null} if no visit has that id
+	 * @throws org.springframework.samples.petclinic.model.InvalidVisitStatusTransitionException
+	 *         if the change is forbidden (nothing is saved)
+	 */
+	Visit changeVisitStatus(int visitId, VisitStatus requestedStatus) throws DataAccessException;
 
 }
