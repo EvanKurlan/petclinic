@@ -17,6 +17,7 @@
 package org.springframework.samples.petclinic.rest;
 
 import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.everyItem;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.is;
@@ -31,6 +32,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -290,6 +292,19 @@ public class VisitRestControllerTests {
 
     @Test
     @WithMockUser(roles="OWNER_ADMIN")
+    public void testCreateVisitWithEmptyDescriptionIsRejected() throws Exception {
+		Visit invalidVisit = visits.get(0);
+		invalidVisit.setDescription("");
+		String invalidVisitAsJSON = new ObjectMapper().writeValueAsString(invalidVisit);
+		this.mockMvc.perform(post("/api/visits/")
+			.content(invalidVisitAsJSON).accept(MediaType.APPLICATION_JSON_VALUE).contentType(MediaType.APPLICATION_JSON_VALUE))
+			.andExpect(status().isBadRequest())
+			.andExpect(header().string("errors", containsString("\"fieldName\":\"description\"")));
+		verify(this.clinicService, never()).saveVisit(any());
+    }
+
+    @Test
+    @WithMockUser(roles="OWNER_ADMIN")
     public void testUpdateVisitSuccess() throws Exception {
     	given(this.clinicService.findVisitById(2)).willReturn(visits.get(0));
     	Visit newVisit = visits.get(0);
@@ -320,6 +335,20 @@ public class VisitRestControllerTests {
     		.content(newVisitAsJSON).accept(MediaType.APPLICATION_JSON_VALUE).contentType(MediaType.APPLICATION_JSON_VALUE))
         	.andExpect(status().isBadRequest());
      }
+
+    @Test
+    @WithMockUser(roles="OWNER_ADMIN")
+    public void testUpdateVisitWithEmptyDescriptionIsRejected() throws Exception {
+		given(this.clinicService.findVisitById(2)).willReturn(visits.get(1));
+		Visit invalidVisit = visits.get(0);
+		invalidVisit.setDescription("");
+		String invalidVisitAsJSON = new ObjectMapper().writeValueAsString(invalidVisit);
+		this.mockMvc.perform(put("/api/visits/2")
+			.content(invalidVisitAsJSON).accept(MediaType.APPLICATION_JSON_VALUE).contentType(MediaType.APPLICATION_JSON_VALUE))
+			.andExpect(status().isBadRequest())
+			.andExpect(header().string("errors", containsString("\"fieldName\":\"description\"")));
+		verify(this.clinicService, never()).saveVisit(any());
+    }
 
     @Test
     @WithMockUser(roles="OWNER_ADMIN")

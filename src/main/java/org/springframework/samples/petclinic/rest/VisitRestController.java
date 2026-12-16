@@ -91,14 +91,12 @@ public class VisitRestController {
     @PreAuthorize( "hasRole(@roles.OWNER_ADMIN)" )
 	@RequestMapping(value = "", method = RequestMethod.POST, produces = MediaType.APPLICATION_JSON_UTF8_VALUE)
 	public ResponseEntity<Visit> addVisit(@RequestBody @Valid Visit visit, BindingResult bindingResult, UriComponentsBuilder ucBuilder){
-		BindingErrorsResponse errors = new BindingErrorsResponse();
-		HttpHeaders headers = new HttpHeaders();
-		if(bindingResult.hasErrors() || (visit == null) || (visit.getPet() == null)){
-			errors.addAllErrors(bindingResult);
-			headers.add("errors", errors.toJSON());
-			return new ResponseEntity<Visit>(headers, HttpStatus.BAD_REQUEST);
+		ResponseEntity<Visit> validationError = validationErrorResponse(visit, bindingResult);
+		if(validationError != null){
+			return validationError;
 		}
 		this.visitService.saveVisit(visit);
+		HttpHeaders headers = new HttpHeaders();
 		headers.setLocation(ucBuilder.path("/api/visits/{id}").buildAndExpand(visit.getId()).toUri());
 		return new ResponseEntity<Visit>(visit, headers, HttpStatus.CREATED);
 	}
@@ -106,12 +104,9 @@ public class VisitRestController {
     @PreAuthorize( "hasRole(@roles.OWNER_ADMIN)" )
 	@RequestMapping(value = "/{visitId}", method = RequestMethod.PUT, produces = MediaType.APPLICATION_JSON_UTF8_VALUE)
 	public ResponseEntity<Visit> updateVisit(@PathVariable("visitId") int visitId, @RequestBody @Valid Visit visit, BindingResult bindingResult){
-		BindingErrorsResponse errors = new BindingErrorsResponse();
-		HttpHeaders headers = new HttpHeaders();
-		if(bindingResult.hasErrors() || (visit == null) || (visit.getPet() == null)){
-			errors.addAllErrors(bindingResult);
-			headers.add("errors", errors.toJSON());
-			return new ResponseEntity<Visit>(headers, HttpStatus.BAD_REQUEST);
+		ResponseEntity<Visit> validationError = validationErrorResponse(visit, bindingResult);
+		if(validationError != null){
+			return validationError;
 		}
 		Visit currentVisit = this.visitService.findVisitById(visitId);
 		if(currentVisit == null){
@@ -122,6 +117,18 @@ public class VisitRestController {
 		currentVisit.setPet(visit.getPet());
 		this.visitService.saveVisit(currentVisit);
 		return new ResponseEntity<Visit>(currentVisit, HttpStatus.NO_CONTENT);
+	}
+
+	// Shared by POST and PUT: 400 + "errors" header for an invalid submitted visit, or null if it is valid.
+	private ResponseEntity<Visit> validationErrorResponse(Visit visit, BindingResult bindingResult){
+		if(bindingResult.hasErrors() || (visit == null) || (visit.getPet() == null)){
+			BindingErrorsResponse errors = new BindingErrorsResponse();
+			errors.addAllErrors(bindingResult);
+			HttpHeaders headers = new HttpHeaders();
+			headers.add("errors", errors.toJSON());
+			return new ResponseEntity<Visit>(headers, HttpStatus.BAD_REQUEST);
+		}
+		return null;
 	}
 
 	// CR-03: accepted or same-status -> 200 + visit; missing/unsupported/malformed status -> 400;
